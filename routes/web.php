@@ -20,10 +20,13 @@ Route::middleware('guest')->group(function () {
     Route::post('/adm-staklim-papsel/masuk', [AuthController::class, 'login'])->middleware('throttle:5,1');
 });
 
-Route::post('/adm-staklim-papsel/keluar', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
-
-// Panel Pengelola Data (Wajib Login)
 Route::middleware('auth')->group(function () {
+    Route::get('/akun', [AuthController::class, 'account'])->name('account');
+    Route::post('/adm-staklim-papsel/keluar', [AuthController::class, 'logout'])->name('logout');
+});
+
+// Panel Pengelola Data (Wajib Login & Role Admin)
+Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/adm-staklim-papsel', [DashboardController::class, 'admin'])->name('admin');
 
     // Manajemen Operasional & WhatsApp

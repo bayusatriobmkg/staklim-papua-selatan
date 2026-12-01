@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -267,7 +268,7 @@ class DashboardController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
             'order' => ['nullable', 'integer', 'min:0', 'max:999'],
             'is_active' => ['nullable'],
-            'image' => [$isEdit ? 'nullable' : 'required', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:5120'],
+            'image' => [$isEdit ? 'nullable' : 'required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
         ]);
 
         $dasarian = $isEdit ? DasarianClimateImage::findOrFail($validated['id']) : new DasarianClimateImage();
@@ -281,7 +282,8 @@ class DashboardController extends Controller
 
         if ($request->hasFile('image')) {
             $imageFile = $request->file('image');
-            $fileName = time() . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $imageFile->getClientOriginalName());
+            $ext = strtolower($imageFile->extension() ?: 'jpg');
+            $fileName = 'dasarian_' . time() . '_' . Str::random(10) . '.' . $ext;
             $this->saveUploadedFile($imageFile, public_path('uploads/dasarian'), $fileName);
 
             if ($isEdit && $dasarian->image_path) {
@@ -479,8 +481,8 @@ class DashboardController extends Controller
             'external_link' => ['nullable', 'url', 'max:500'],
             'order' => ['nullable', 'integer', 'min:0', 'max:999'],
             'is_published' => ['nullable'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:5120'],
-            'pdf_file' => ['nullable', 'file', 'mimes:pdf', 'max:35840'], // max 35MB
+            'cover_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+            'pdf_file' => ['nullable', 'file', 'mimes:pdf', 'mimetypes:application/pdf', 'max:35840'], // max 35MB
             'redirect_tab' => ['nullable', 'string'],
         ]);
 
@@ -499,7 +501,8 @@ class DashboardController extends Controller
 
         if ($request->hasFile('cover_image')) {
             $coverFile = $request->file('cover_image');
-            $coverName = 'cover_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $coverFile->getClientOriginalName());
+            $coverExt = strtolower($coverFile->extension() ?: 'jpg');
+            $coverName = 'cover_' . time() . '_' . Str::random(10) . '.' . $coverExt;
             $this->saveUploadedFile($coverFile, public_path('uploads/bulletins/covers'), $coverName);
 
             if ($bulletin->cover_image && file_exists(public_path($bulletin->cover_image)) && !str_contains($bulletin->cover_image, 'default-')) {
@@ -510,7 +513,7 @@ class DashboardController extends Controller
 
         if ($request->hasFile('pdf_file')) {
             $pdfFile = $request->file('pdf_file');
-            $pdfName = 'buletin_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $pdfFile->getClientOriginalName());
+            $pdfName = 'buletin_' . time() . '_' . Str::random(10) . '.pdf';
             $this->saveUploadedFile($pdfFile, public_path('uploads/bulletins/files'), $pdfName);
 
             $uploadedPdfFullPath = public_path('uploads/bulletins/files/' . $pdfName);

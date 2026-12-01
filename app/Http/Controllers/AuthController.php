@@ -11,14 +11,6 @@ use Illuminate\View\View;
 class AuthController extends Controller
 {
     private const ALERTS = [
-        'password' => [
-            'title' => 'Kata sandi salah',
-            'text' => 'Email ditemukan, tetapi kata sandi yang dimasukkan tidak sesuai.',
-        ],
-        'akun' => [
-            'title' => 'Akun tidak ditemukan',
-            'text' => 'Email tersebut belum terdaftar sebagai pengelola.',
-        ],
         'session' => [
             'title' => 'Sesi berakhir',
             'text' => 'Anda belum masuk atau sesi login hilang. Silakan masuk lagi.',
@@ -32,20 +24,20 @@ class AuthController extends Controller
     public function showLoginForm(Request $request): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('admin');
+            return redirect()->route(Auth::user()->isAdmin() ? 'admin' : 'account');
         }
 
         $errorKey = (string) $request->query('error', '');
-        if (! in_array($errorKey, ['password', 'akun', 'session', 'csrf'], true)) {
+        if (! in_array($errorKey, ['session', 'csrf'], true)) {
             $errorKey = '';
         }
 
         $loginAlert = session('loginAlert') ?? (self::ALERTS[$errorKey] ?? null);
 
-        $emailValue = old('email', 'staklim.merauke@bmkg.go.id');
+        $emailValue = old('email', '');
         $emailValue = htmlspecialchars((string) $emailValue, ENT_QUOTES, 'UTF-8');
 
-        $hasError = ! empty($loginAlert) || in_array($errorKey, ['password', 'akun'], true);
+        $hasError = ! empty($loginAlert);
 
         return view('auth.login', [
             'loginAlert' => $loginAlert,
@@ -86,7 +78,14 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->route('admin');
+        return redirect()->route(Auth::user()->isAdmin() ? 'admin' : 'account');
+    }
+
+    public function account(Request $request): View
+    {
+        return view('auth.account', [
+            'user' => $request->user(),
+        ]);
     }
 
     public function logout(Request $request): RedirectResponse

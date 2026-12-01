@@ -2,15 +2,16 @@
     # 1. HTTP Strict Transport Security (HSTS - RFC 6797)
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 
-    # 2. Clickjacking Protection (RFC 7034 & CSP Level 2/3)
+    # 2. Clickjacking & Static CSP Protection (RFC 7034 & CSP Level 2/3)
     Header always set X-Frame-Options "SAMEORIGIN"
-    Header always set Content-Security-Policy "frame-ancestors 'self';"
+    Header setifempty Content-Security-Policy "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';"
 
-    # 3. MIME Sniffing & XSS Protection
+    # 3. MIME Sniffing, Cross-Origin & XSS Protection
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-XSS-Protection "1; mode=block"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always unset X-Powered-By
 </IfModule>
 
 <IfModule mod_rewrite.c>

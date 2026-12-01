@@ -14,34 +14,43 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $existingAdmin = \App\Models\User::where('email', 'staklim.merauke@gmail.com')->first();
-        if ($existingAdmin) {
-            $existingAdmin->update([
-                'email' => 'staklim.merauke@bmkg.go.id',
-                'name' => 'Admin Stasiun Klimatologi Papua Selatan',
-                'password' => \Illuminate\Support\Facades\Hash::make('admin123'),
-            ]);
-        } else {
-            \App\Models\User::updateOrCreate(
-                ['email' => 'staklim.merauke@bmkg.go.id'],
-                [
-                    'name' => 'Admin Stasiun Klimatologi Papua Selatan',
-                    'password' => \Illuminate\Support\Facades\Hash::make('admin123'),
-                ]
-            );
-        }
-
-        \App\Models\User::updateOrCreate(
-            ['email' => 'pentest@bmkg.go.id'],
-            [
-                'name' => 'Akun Pentest BMKG',
-                'password' => \Illuminate\Support\Facades\Hash::make('pentest123!'),
-            ]
-        );
-
-        if (!\Illuminate\Support\Facades\Schema::hasColumn('climate_bulletins', 'category')) {
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('users', 'role')
+            || ! \Illuminate\Support\Facades\Schema::hasColumn('climate_bulletins', 'category')) {
             \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
         }
+
+        $adminEmail = 'staklim.merauke@bmkg.go.id';
+        $adminUser = \App\Models\User::where('email', $adminEmail)->first()
+            ?? \App\Models\User::where('email', 'staklim.merauke@gmail.com')->first();
+
+        if (! $adminUser) {
+            $adminUser = new \App\Models\User();
+            $adminUser->password = \Illuminate\Support\Facades\Hash::make(
+                (string) (env('ADMIN_INITIAL_PASSWORD') ?: \Illuminate\Support\Str::password(16))
+            );
+        } elseif (filled(env('ADMIN_INITIAL_PASSWORD'))) {
+            $adminUser->password = \Illuminate\Support\Facades\Hash::make((string) env('ADMIN_INITIAL_PASSWORD'));
+        }
+
+        $adminUser->email = $adminEmail;
+        $adminUser->name = 'Admin Stasiun Klimatologi Papua Selatan';
+        $adminUser->forceFill(['role' => 'admin'])->save();
+
+        $pentestEmail = 'pentest@bmkg.go.id';
+        $pentestUser = \App\Models\User::where('email', $pentestEmail)->first();
+
+        if (! $pentestUser) {
+            $pentestUser = new \App\Models\User();
+            $pentestUser->email = $pentestEmail;
+            $pentestUser->password = \Illuminate\Support\Facades\Hash::make(
+                (string) (env('PENTEST_INITIAL_PASSWORD') ?: \Illuminate\Support\Str::password(16))
+            );
+        } elseif (filled(env('PENTEST_INITIAL_PASSWORD'))) {
+            $pentestUser->password = \Illuminate\Support\Facades\Hash::make((string) env('PENTEST_INITIAL_PASSWORD'));
+        }
+
+        $pentestUser->name = 'Akun Pentest BMKG (Non-Admin)';
+        $pentestUser->forceFill(['role' => 'user'])->save();
 
         \App\Models\ClimateBulletin::updateOrCreate(
             ['edition' => 'Edisi November 2026', 'category' => 'iklim'],
