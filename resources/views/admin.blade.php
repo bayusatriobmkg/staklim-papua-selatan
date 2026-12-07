@@ -938,6 +938,65 @@
         @endif
     </div>
 
+    <!-- EDIT CEPAT COPY-PASTE EXCEL HTH -->
+    <section class="card" id="edit-cepat-hth" style="margin-bottom:18px; border-color:#bae6fd; background:linear-gradient(180deg, #f8fcff 0%, #ffffff 100%);">
+        <div class="card-header-bar">
+            <div>
+                <h3>⚡ Edit Cepat dari Excel (Copy-Paste Massal)</h3>
+                <p class="sub">Blok seluruh baris tabel di Excel (kolom <code>NO, PROPINSI, KABUPATEN, KECAMATAN, STASIUN, BUJUR, LINTANG, HTH, KRITERIA, KETERANGAN</code> — dengan atau tanpa judul kolom), salin, lalu tempel di bawah ini untuk langsung memperbarui semua pos sekaligus.</p>
+            </div>
+        </div>
+
+        <form method="post" action="{{ route('hth-observation.bulk-store', [], false) }}" class="form" id="hthBulkForm">
+            @csrf
+            <div class="field" style="margin-bottom:12px;">
+                <label for="hth_raw_data">Tempel Data Tabel Excel (Tab-Separated)</label>
+                <textarea id="hth_raw_data" name="raw_data" rows="6" placeholder="Tempel (Ctrl+V) langsung dari Excel di sini...&#10;Contoh:&#10;1&#9;PAPUA&#9;MERAUKE&#9;MALIND&#9;SUKAMAJU&#9;140.1943889&#9;-8.244166667&#9;6&#9;2&#9;(6-10 hari) Pendek&#10;27&#9;PAPUA&#9;ASMAT&#9;AGAST&#9;AGATS&#9;138.429&#9;-6.006166667&#9;H&#9;7&#9;Hujan" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:12px; line-height:1.5; white-space:pre; overflow-x:auto;" required>{{ old('raw_data') }}</textarea>
+            </div>
+
+            <div id="hthBulkPreviewBox" style="display:none; margin-bottom:14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:var(--r-md); padding:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                    <strong id="hthBulkSummary" style="font-size:12.5px; color:#0f172a;"></strong>
+                    <span id="hthBulkErrorBadge" style="display:none; font-size:11.5px; font-weight:700; color:#b91c1c; background:#fee2e2; padding:3px 9px; border-radius:999px;"></span>
+                </div>
+                <div id="hthBulkErrorsList" style="display:none; font-size:11.5px; color:#b91c1c; margin-bottom:8px;"></div>
+                <div class="table-wrap" style="max-height:220px; overflow:auto; margin-top:0;">
+                    <table class="table" style="font-size:11.5px;">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Stasiun / Pos</th>
+                                <th>Kabupaten</th>
+                                <th>Kecamatan</th>
+                                <th>Koordinat</th>
+                                <th>HTH</th>
+                                <th>Klasifikasi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hthBulkPreviewBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:end; justify-content:space-between;">
+                <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+                    <div class="field" style="min-width:170px;">
+                        <label for="hth_bulk_date">Tanggal Pembaruan</label>
+                        <input id="hth_bulk_date" name="updated_date" type="date" value="{{ old('updated_date', date('Y-m-d')) }}">
+                    </div>
+                    <label style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:#334155; cursor:pointer; padding-top:18px;">
+                        <input type="checkbox" name="replace_all" value="1" @checked(old('replace_all')) style="width:16px; height:16px; accent-color:#0284c7;">
+                        <span>Sinkronisasi penuh <em>(hapus pos lama yang tidak ada di tempelan ini)</em></span>
+                    </label>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" id="hthBulkClearBtn" class="btn" style="background:#e2e8f0; color:#334155;">Bersihkan</button>
+                    <button type="submit" class="btn btn-blue">Proses &amp; Update Semua Pos HTH</button>
+                </div>
+            </div>
+        </form>
+    </section>
+
     <!-- 2. KELOLA POS PENGAMATAN DISTRIBUSI HTH -->
     <section class="card" id="kelola-pos-hth">
         <div class="card-header-bar">
@@ -1899,6 +1958,183 @@
         error.textContent = '';
         window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
     }));
+
+    // Live parser preview for HTH Excel copy-paste
+    const rawInput = document.getElementById('hth_raw_data');
+    const previewBox = document.getElementById('hthBulkPreviewBox');
+    const previewBody = document.getElementById('hthBulkPreviewBody');
+    const summaryEl = document.getElementById('hthBulkSummary');
+    const errorBadge = document.getElementById('hthBulkErrorBadge');
+    const errorList = document.getElementById('hthBulkErrorsList');
+    const clearBtn = document.getElementById('hthBulkClearBtn');
+
+    if (rawInput && previewBox && previewBody) {
+        const districtMap = {
+            'ASMAT': 'Asmat',
+            'BOVEN DIGOEL': 'Boven Digoel',
+            'MAPPI': 'Mappi',
+            'MERAUKE': 'Merauke',
+            'TIMIKA': 'Timika',
+            'MIMIKA': 'Timika',
+        };
+
+        const classifyDays = (days) => {
+            if (days === 0) return { label: 'Hujan', color: '#0e4429' };
+            if (days <= 5) return { label: '1–5 hari', color: '#15803d' };
+            if (days <= 10) return { label: '6–10 hari', color: '#a16207' };
+            if (days <= 20) return { label: '11–20 hari', color: '#c2410c' };
+            if (days <= 30) return { label: '21–30 hari', color: '#9a3412' };
+            if (days <= 60) return { label: '31–60 hari', color: '#be185d' };
+            return { label: '>60 hari', color: '#991b1b' };
+        };
+
+        const splitCols = (line) => {
+            if (line.includes('\t')) return line.split('\t').map(c => c.trim());
+            if (line.includes(';')) return line.split(';').map(c => c.trim());
+            return line.trim().split(/\s{2,}/).map(c => c.trim());
+        };
+
+        const renderPreview = () => {
+            const raw = rawInput.value.trim();
+            if (!raw) {
+                previewBox.style.display = 'none';
+                previewBody.textContent = '';
+                return;
+            }
+
+            const lines = raw.split(/\r\n|\r|\n/).filter(l => l.trim() !== '');
+            if (!lines.length) {
+                previewBox.style.display = 'none';
+                return;
+            }
+
+            let startIdx = 0;
+            let colMap = null;
+            const firstCols = splitCols(lines[0]).map(c => c.toUpperCase());
+            if (firstCols.includes('KABUPATEN') || firstCols.includes('STASIUN') || firstCols.includes('BUJUR')) {
+                colMap = {
+                    district: firstCols.indexOf('KABUPATEN'),
+                    subdistrict: firstCols.indexOf('KECAMATAN'),
+                    station: firstCols.indexOf('STASIUN'),
+                    lng: firstCols.indexOf('BUJUR'),
+                    lat: firstCols.indexOf('LINTANG'),
+                    hth: firstCols.indexOf('HTH'),
+                };
+                startIdx = 1;
+            }
+
+            const rows = [];
+            const errs = [];
+
+            for (let i = startIdx; i < lines.length; i++) {
+                const cols = splitCols(lines[i]);
+                let rawDistrict = '', rawSub = '', rawStation = '', rawLng = '', rawLat = '', rawHth = '';
+                if (colMap && colMap.district >= 0 && colMap.station >= 0 && colMap.lng >= 0 && colMap.lat >= 0 && colMap.hth >= 0) {
+                    rawDistrict = cols[colMap.district] ?? '';
+                    rawSub = colMap.subdistrict >= 0 ? (cols[colMap.subdistrict] ?? '') : '';
+                    rawStation = cols[colMap.station] ?? '';
+                    rawLng = cols[colMap.lng] ?? '';
+                    rawLat = cols[colMap.lat] ?? '';
+                    rawHth = cols[colMap.hth] ?? '';
+                } else if (cols.length >= 8) {
+                    rawDistrict = cols[2] ?? '';
+                    rawSub = cols[3] ?? '';
+                    rawStation = cols[4] ?? '';
+                    rawLng = cols[5] ?? '';
+                    rawLat = cols[6] ?? '';
+                    rawHth = cols[7] ?? '';
+                } else if (cols.length >= 6) {
+                    rawDistrict = cols[0] ?? '';
+                    rawSub = cols[1] ?? '';
+                    rawStation = cols[2] ?? '';
+                    rawLng = cols[3] ?? '';
+                    rawLat = cols[4] ?? '';
+                    rawHth = cols[5] ?? '';
+                } else {
+                    errs.push(`Baris ${i + 1}: kolom kurang (${cols.length})`);
+                    continue;
+                }
+
+                const distKey = rawDistrict.toUpperCase().replace(/^(KAB\.?|KABUPATEN)\s+/, '').trim();
+                const district = districtMap[distKey];
+                const lat = parseFloat(rawLat.replace(',', '.'));
+                const lng = parseFloat(rawLng.replace(',', '.'));
+                const hthUpper = rawHth.toUpperCase().trim();
+                const isRain = ['H', 'HUJAN', '-', 'NIHIL'].includes(hthUpper);
+                const days = isRain ? 0 : (/^\d+$/.test(hthUpper) ? parseInt(hthUpper, 10) : NaN);
+
+                if (!district) {
+                    errs.push(`Baris ${i + 1}: kabupaten '${rawDistrict}' tidak valid`);
+                    continue;
+                }
+                if (!rawStation) {
+                    errs.push(`Baris ${i + 1}: nama stasiun kosong`);
+                    continue;
+                }
+                if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -12 || lat > -3 || lng < 135 || lng > 143) {
+                    errs.push(`Baris ${i + 1}: koordinat luar jangkauan`);
+                    continue;
+                }
+                if (Number.isNaN(days) || days < 0 || days > 365) {
+                    errs.push(`Baris ${i + 1}: nilai HTH '${rawHth}' tidak valid`);
+                    continue;
+                }
+
+                rows.push({
+                    no: rows.length + 1,
+                    station: rawStation,
+                    district,
+                    subdistrict: rawSub || '—',
+                    lat: lat.toFixed(4),
+                    lng: lng.toFixed(4),
+                    days,
+                    cls: classifyDays(days),
+                });
+            }
+
+            previewBox.style.display = 'block';
+            summaryEl.textContent = `Pratinjau: ${rows.length} pos hujan valid siap diproses`;
+
+            if (errs.length) {
+                errorBadge.style.display = 'inline-block';
+                errorBadge.textContent = `${errs.length} baris bermasalah`;
+                errorList.style.display = 'block';
+                errorList.textContent = errs.slice(0, 4).join(' • ');
+            } else {
+                errorBadge.style.display = 'none';
+                errorList.style.display = 'none';
+                errorList.textContent = '';
+            }
+
+            previewBody.textContent = '';
+            rows.forEach((r) => {
+                const tr = document.createElement('tr');
+                const cells = [String(r.no), r.station, r.district, r.subdistrict, `${r.lat}, ${r.lng}`, `${r.days} hari`, r.cls.label];
+                cells.forEach((txt, idx) => {
+                    const td = document.createElement('td');
+                    td.textContent = txt;
+                    if (idx === 1) td.style.fontWeight = '700';
+                    if (idx === 6) {
+                        td.style.fontWeight = '700';
+                        td.style.color = r.cls.color;
+                    }
+                    tr.appendChild(td);
+                });
+                previewBody.appendChild(tr);
+            });
+        };
+
+        rawInput.addEventListener('input', renderPreview);
+        rawInput.addEventListener('paste', () => setTimeout(renderPreview, 20));
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                rawInput.value = '';
+                renderPreview();
+                rawInput.focus();
+            });
+        }
+        renderPreview();
+    }
 })();
 </script>
 </body>

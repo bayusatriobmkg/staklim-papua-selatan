@@ -42,6 +42,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/adm-staklim-papsel/peringatan-dini', [DashboardController::class, 'storeEarlyWarning'])->name('early-warning.store');
     Route::delete('/adm-staklim-papsel/peringatan-dini/{earlyWarning}', [DashboardController::class, 'destroyEarlyWarning'])->name('early-warning.destroy');
     Route::post('/adm-staklim-papsel/pos-hth', [DashboardController::class, 'storeHthObservation'])->name('hth-observation.store');
+    Route::post('/adm-staklim-papsel/pos-hth/impor-cepat', [DashboardController::class, 'bulkStoreHthObservation'])->name('hth-observation.bulk-store');
     Route::delete('/adm-staklim-papsel/pos-hth/{hthObservation}', [DashboardController::class, 'destroyHthObservation'])->name('hth-observation.destroy');
     Route::post('/adm-staklim-papsel/dasarian-gambar', [DashboardController::class, 'storeDasarianImage'])->name('dasarian-image.store');
     Route::delete('/adm-staklim-papsel/dasarian-gambar/{dasarianImage}', [DashboardController::class, 'destroyDasarianImage'])->name('dasarian-image.destroy');

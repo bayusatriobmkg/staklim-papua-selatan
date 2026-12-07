@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -255,6 +256,259 @@ class DashboardController extends Controller
         $name = $hthObservation->station_name;
         $hthObservation->delete();
         return back()->with('success', "Pos {$name} berhasil dihapus.");
+    }
+
+    public function bulkStoreHthObservation(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'raw_data' => ['required', 'string', 'max:100000'],
+            'updated_date' => ['nullable', 'date'],
+            'replace_all' => ['nullable'],
+        ], [
+            'raw_data.required' => 'Tempelkan data tabel HTH dari Excel terlebih dahulu.',
+        ]);
+
+        $updatedDate = $validated['updated_date'] ?? now()->toDateString();
+        $replaceAll = $request->boolean('replace_all');
+
+        [$parsedRows, $parseErrors] = $this->parseBulkHthTsv($validated['raw_data']);
+
+        if (! empty($parseErrors)) {
+            return redirect()->route('admin', ['tab' => 'pos-hth'])
+                ->withInput()
+                ->withErrors(['raw_data' => implode(' ', array_slice($parseErrors, 0, 5))]);
+        }
+
+        if (empty($parsedRows)) {
+            return redirect()->route('admin', ['tab' => 'pos-hth'])
+                ->withInput()
+                ->withErrors(['raw_data' => 'Tidak ada baris pos hujan valid yang ditemukan. Pastikan Anda menyalin seluruh kolom tabel dari Excel.']);
+        }
+
+        $createdCount = 0;
+        $updatedCount = 0;
+        $deletedCount = 0;
+
+        DB::transaction(function () use ($parsedRows, $updatedDate, $replaceAll, &$createdCount, &$updatedCount, &$deletedCount): void {
+            $existingStations = HthObservation::all();
+            $byCoord = [];
+            $byNameDistrict = [];
+
+            foreach ($existingStations as $station) {
+                $coordKey = sprintf('%.4f:%.4f', $station->latitude, $station->longitude);
+                $byCoord[$coordKey] = $station;
+                $nameKey = mb_strtolower(trim($station->station_name)) . '|' . $station->district;
+                $byNameDistrict[$nameKey] = $station;
+            }
+
+            $touchedIds = [];
+
+            foreach ($parsedRows as $row) {
+                $coordKey = sprintf('%.4f:%.4f', $row['latitude'], $row['longitude']);
+                $nameKey = mb_strtolower(trim($row['station_name'])) . '|' . $row['district'];
+
+                $existing = $byCoord[$coordKey] ?? $byNameDistrict[$nameKey] ?? null;
+
+                $payload = [
+                    'station_name' => $existing && mb_strtolower($existing->station_name) === mb_strtolower($row['station_name'])
+                        ? $existing->station_name
+                        : $row['station_name'],
+                    'district' => $row['district'],
+                    'subdistrict' => $row['subdistrict'],
+                    'latitude' => $row['latitude'],
+                    'longitude' => $row['longitude'],
+                    'days' => $row['days'],
+                    'classification' => HthObservation::computeClassification($row['days']),
+                    'updated_date' => $updatedDate,
+                ];
+
+                if ($existing) {
+                    $existing->update($payload);
+                    $touchedIds[] = $existing->id;
+                    $updatedCount++;
+                } else {
+                    $created = HthObservation::create($payload);
+                    $touchedIds[] = $created->id;
+                    $byCoord[$coordKey] = $created;
+                    $byNameDistrict[$nameKey] = $created;
+                    $createdCount++;
+                }
+            }
+
+            if ($replaceAll && ! empty($touchedIds)) {
+                $deletedCount = HthObservation::whereNotIn('id', $touchedIds)->delete();
+            }
+        });
+
+        $summary = "Edit cepat HTH berhasil: {$updatedCount} pos diperbarui, {$createdCount} pos baru ditambahkan";
+        if ($replaceAll && $deletedCount > 0) {
+            $summary .= ", {$deletedCount} pos lama dihapus";
+        }
+        $summary .= '.';
+
+        return redirect()->route('admin', ['tab' => 'pos-hth'])->with('success', $summary);
+    }
+
+    /**
+     * Parse pasted Excel TSV/CSV rows for HTH observations into normalized station arrays.
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: array<int, string>}
+     */
+    private function parseBulkHthTsv(string $rawData): array
+    {
+        $lines = preg_split('/\r\n|\r|\n/', trim($rawData)) ?: [];
+        $lines = array_values(array_filter($lines, static fn (string $line): bool => trim($line) !== ''));
+
+        if (empty($lines)) {
+            return [[], []];
+        }
+
+        $districtMap = [
+            'ASMAT' => 'Asmat',
+            'BOVEN DIGOEL' => 'Boven Digoel',
+            'MAPPI' => 'Mappi',
+            'MERAUKE' => 'Merauke',
+            'TIMIKA' => 'Timika',
+            'MIMIKA' => 'Timika',
+        ];
+
+        $colMap = null;
+        $startIndex = 0;
+
+        $splitLine = static function (string $line): array {
+            if (str_contains($line, "\t")) {
+                return array_map('trim', explode("\t", rtrim($line, "\r\n")));
+            }
+            if (str_contains($line, ';')) {
+                return array_map('trim', explode(';', rtrim($line, "\r\n")));
+            }
+            return array_map('trim', preg_split('/\s{2,}/', trim($line)) ?: []);
+        };
+
+        $firstCols = $splitLine($lines[0]);
+        $upperFirst = array_map(static fn (string $val): string => mb_strtoupper($val), $firstCols);
+
+        if (in_array('KABUPATEN', $upperFirst, true) || in_array('STASIUN', $upperFirst, true) || in_array('BUJUR', $upperFirst, true)) {
+            $colMap = [
+                'district' => array_search('KABUPATEN', $upperFirst, true),
+                'subdistrict' => array_search('KECAMATAN', $upperFirst, true),
+                'station' => array_search('STASIUN', $upperFirst, true),
+                'lng' => array_search('BUJUR', $upperFirst, true),
+                'lat' => array_search('LINTANG', $upperFirst, true),
+                'hth' => array_search('HTH', $upperFirst, true),
+            ];
+            $startIndex = 1;
+        }
+
+        $parsedByCoord = [];
+        $errors = [];
+
+        for ($i = $startIndex; $i < count($lines); $i++) {
+            $lineNo = $i + 1;
+            $cols = $splitLine($lines[$i]);
+
+            if ($colMap !== null && $colMap['district'] !== false && $colMap['station'] !== false && $colMap['lng'] !== false && $colMap['lat'] !== false && $colMap['hth'] !== false) {
+                $rawDistrict = $cols[$colMap['district']] ?? '';
+                $rawSubdistrict = $colMap['subdistrict'] !== false ? ($cols[$colMap['subdistrict']] ?? '') : '';
+                $rawStation = $cols[$colMap['station']] ?? '';
+                $rawLng = $cols[$colMap['lng']] ?? '';
+                $rawLat = $cols[$colMap['lat']] ?? '';
+                $rawHth = $cols[$colMap['hth']] ?? '';
+            } elseif (count($cols) >= 8) {
+                // Standard BMKG Excel format: NO | PROPINSI | KABUPATEN | KECAMATAN | STASIUN | BUJUR | LINTANG | HTH | ...
+                $rawDistrict = $cols[2] ?? '';
+                $rawSubdistrict = $cols[3] ?? '';
+                $rawStation = $cols[4] ?? '';
+                $rawLng = $cols[5] ?? '';
+                $rawLat = $cols[6] ?? '';
+                $rawHth = $cols[7] ?? '';
+            } elseif (count($cols) >= 6) {
+                // Compact format: KABUPATEN | KECAMATAN | STASIUN | BUJUR | LINTANG | HTH
+                $rawDistrict = $cols[0] ?? '';
+                $rawSubdistrict = $cols[1] ?? '';
+                $rawStation = $cols[2] ?? '';
+                $rawLng = $cols[3] ?? '';
+                $rawLat = $cols[4] ?? '';
+                $rawHth = $cols[5] ?? '';
+            } else {
+                $errors[] = "Baris {$lineNo}: jumlah kolom tidak lengkap (ditemukan " . count($cols) . ' kolom).';
+                continue;
+            }
+
+            $normDistrictKey = preg_replace('/^(KAB\.?|KABUPATEN)\s+/i', '', mb_strtoupper(trim($rawDistrict))) ?? '';
+            $district = $districtMap[$normDistrictKey] ?? null;
+            if (! $district) {
+                $errors[] = "Baris {$lineNo}: kabupaten '{$rawDistrict}' tidak dikenali (gunakan Merauke/Boven Digoel/Mappi/Asmat/Timika).";
+                continue;
+            }
+
+            $stationName = $this->formatHthLabel($rawStation);
+            if ($stationName === '') {
+                $errors[] = "Baris {$lineNo}: nama stasiun/pos kosong.";
+                continue;
+            }
+
+            $subdistrict = $this->formatHthLabel($rawSubdistrict, true);
+
+            $lngStr = str_replace(',', '.', trim($rawLng));
+            $latStr = str_replace(',', '.', trim($rawLat));
+            if (! is_numeric($latStr) || ! is_numeric($lngStr)) {
+                $errors[] = "Baris {$lineNo}: koordinat Lintang/Bujur tidak valid ({$rawLat}, {$rawLng}).";
+                continue;
+            }
+
+            $latitude = round((float) $latStr, 6);
+            $longitude = round((float) $lngStr, 6);
+            if ($latitude < -12 || $latitude > -3 || $longitude < 135 || $longitude > 143) {
+                $errors[] = "Baris {$lineNo}: koordinat ({$latitude}, {$longitude}) di luar cakupan Papua Selatan.";
+                continue;
+            }
+
+            $hthClean = mb_strtoupper(trim($rawHth));
+            if (in_array($hthClean, ['H', 'HUJAN', '-', 'NIHIL'], true)) {
+                $days = 0;
+            } elseif (preg_match('/^\d+$/', $hthClean)) {
+                $days = (int) $hthClean;
+            } else {
+                $errors[] = "Baris {$lineNo}: nilai HTH '{$rawHth}' harus angka (0-365) atau 'H'.";
+                continue;
+            }
+
+            if ($days < 0 || $days > 365) {
+                $errors[] = "Baris {$lineNo}: nilai HTH {$days} di luar rentang 0-365.";
+                continue;
+            }
+
+            $coordKey = sprintf('%.6f:%.6f', $latitude, $longitude);
+            $parsedByCoord[$coordKey] = [
+                'station_name' => Str::limit($stationName, 128, ''),
+                'district' => $district,
+                'subdistrict' => $subdistrict !== '' ? Str::limit($subdistrict, 64, '') : null,
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+                'days' => $days,
+            ];
+        }
+
+        return [array_values($parsedByCoord), $errors];
+    }
+
+    private function formatHthLabel(string $value, bool $alwaysTitleCase = false): string
+    {
+        $clean = trim(preg_replace('/\s+/', ' ', $value) ?? '');
+        if ($clean === '') {
+            return '';
+        }
+
+        if (! $alwaysTitleCase && (str_contains($clean, '_') || preg_match('/\d+$/', $clean))) {
+            return $clean;
+        }
+
+        if ($clean === mb_strtoupper($clean)) {
+            return mb_convert_case(mb_strtolower($clean), MB_CASE_TITLE, 'UTF-8');
+        }
+
+        return $clean;
     }
 
     public function storeDasarianImage(Request $request): RedirectResponse
