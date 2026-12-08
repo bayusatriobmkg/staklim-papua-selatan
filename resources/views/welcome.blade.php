@@ -4,7 +4,55 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ ['dashboard' => 'Dashboard Iklim', 'profile' => 'Profil Stasiun', 'services' => 'Layanan Publik & PTSP', 'products' => (($subPage ?? 'katalog') === 'siling-malaria' ? 'SILING Malaria - Peringatan Dini Berbasis Iklim' : 'Katalog Produk Informasi Iklim'), 'contact' => 'Kontak Kami'][$page] ?? 'Stasiun Klimatologi Papua Selatan' }} | Staklim Papua Selatan - BMKG</title>
+    @php
+        $seoTitle = ['dashboard' => 'Dashboard Iklim', 'profile' => 'Profil Stasiun', 'services' => 'Layanan Publik & PTSP', 'products' => (($subPage ?? 'katalog') === 'siling-malaria' ? 'SILING Malaria - Peringatan Dini Berbasis Iklim' : 'Katalog Produk Informasi Iklim'), 'contact' => 'Kontak Kami'][$page] ?? 'Stasiun Klimatologi Papua Selatan';
+        $seoFullTitle = $seoTitle . ' | Staklim Papua Selatan - BMKG';
+        $seoDescription = [
+            'dashboard' => 'Portal resmi Stasiun Klimatologi Kelas IV Papua Selatan (BMKG) Merauke: informasi peringatan dini iklim ekstrem, monitoring Hari Tanpa Hujan (HTH), peta hujan dasarian, dan buletin iklim.',
+            'profile' => 'Profil Stasiun Klimatologi Kelas IV Papua Selatan BMKG di Tanah Miring, Merauke: sejarah, visi misi, tugas pokok, serta wilayah layanan Papua Selatan.',
+            'services' => 'Informasi layanan publik, Pelayanan Terpadu Satu Pintu (PTSP), permintaan data iklim akademis dan umum BMKG Stasiun Klimatologi Papua Selatan.',
+            'products' => (($subPage ?? 'katalog') === 'siling-malaria'
+                ? 'Sistem Peringatan Dini Malaria Berbasis Iklim (SILING Malaria) untuk Kabupaten Merauke, Boven Digoel, Mappi, dan Asmat di Provinsi Papua Selatan.'
+                : 'Katalog produk informasi iklim BMKG Papua Selatan: analisis dan prakiraan hujan dasarian, monitoring kekeringan HTH, serta buletin iklim bulanan.'),
+            'contact' => 'Alamat kantor, peta lokasi, email, dan layanan konsultasi WhatsApp resmi BMKG Stasiun Klimatologi Papua Selatan di Merauke.',
+        ][$page] ?? 'Portal resmi informasi iklim BMKG Stasiun Klimatologi Kelas IV Papua Selatan.';
+        $seoCanonical = match (true) {
+            $page === 'products' && ($subPage ?? 'katalog') === 'siling-malaria' => route('products.malaria'),
+            $page === 'profile' => route('profile'),
+            $page === 'services' => route('services'),
+            $page === 'products' => route('products'),
+            $page === 'contact' => route('contact'),
+            default => route('dashboard'),
+        };
+    @endphp
+    <title>{{ $seoFullTitle }}</title>
+    <meta name="description" content="{{ $seoDescription }}">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+    <link rel="canonical" href="{{ $seoCanonical }}">
+    @if(config('services.google.site_verification'))
+        <meta name="google-site-verification" content="{{ config('services.google.site_verification') }}">
+    @endif
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="BMKG Stasiun Klimatologi Papua Selatan">
+    <meta property="og:title" content="{{ $seoFullTitle }}">
+    <meta property="og:description" content="{{ $seoDescription }}">
+    <meta property="og:url" content="{{ $seoCanonical }}">
+    <script type="application/ld+json">
+    {!! json_encode([
+        '@context' => 'https://schema.org',
+        '@type' => 'GovernmentOrganization',
+        'name' => 'BMKG Stasiun Klimatologi Kelas IV Papua Selatan',
+        'url' => route('dashboard'),
+        'email' => 'staklim.merauke@bmkg.go.id',
+        'address' => [
+            '@type' => 'PostalAddress',
+            'addressLocality' => 'Merauke',
+            'addressRegion' => 'Papua Selatan',
+            'addressCountry' => 'ID',
+        ],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+    </script>
 
     <!-- Anti-Clickjacking Frame-Busting Protection (RFC 7034 & CSP) -->
     <style id="antiClickjack">body{display:none !important;}</style>

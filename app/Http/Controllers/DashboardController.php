@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -59,6 +60,62 @@ class DashboardController extends Controller
     public function contact(): View
     {
         return $this->sitePage('contact');
+    }
+
+    public function robots(): Response
+    {
+        $sitemapUrl = url('/sitemap.xml');
+        $content = implode("\n", [
+            'User-agent: *',
+            'Allow: /',
+            'Disallow: /api/',
+            '',
+            "Sitemap: {$sitemapUrl}",
+            '',
+        ]);
+
+        return response($content, 200, [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+        ]);
+    }
+
+    public function sitemap(): Response
+    {
+        $latestUpdate = collect([
+            ClimateEarlyWarning::max('updated_at'),
+            HthObservation::max('updated_at'),
+            DasarianClimateImage::max('updated_at'),
+            ClimateBulletin::max('updated_at'),
+        ])->filter()->max();
+
+        $lastmod = $latestUpdate
+            ? CarbonImmutable::parse($latestUpdate)->toAtomString()
+            : CarbonImmutable::now()->toAtomString();
+
+        $urls = [
+            ['loc' => route('dashboard'), 'changefreq' => 'daily', 'priority' => '1.0'],
+            ['loc' => route('profile'), 'changefreq' => 'monthly', 'priority' => '0.8'],
+            ['loc' => route('services'), 'changefreq' => 'weekly', 'priority' => '0.8'],
+            ['loc' => route('products'), 'changefreq' => 'weekly', 'priority' => '0.9'],
+            ['loc' => route('products.malaria'), 'changefreq' => 'weekly', 'priority' => '0.9'],
+            ['loc' => route('contact'), 'changefreq' => 'monthly', 'priority' => '0.7'],
+        ];
+
+        $xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+        foreach ($urls as $item) {
+            $loc = htmlspecialchars($item['loc'], ENT_XML1, 'UTF-8');
+            $xml[] = '  <url>';
+            $xml[] = "    <loc>{$loc}</loc>";
+            $xml[] = "    <lastmod>{$lastmod}</lastmod>";
+            $xml[] = "    <changefreq>{$item['changefreq']}</changefreq>";
+            $xml[] = "    <priority>{$item['priority']}</priority>";
+            $xml[] = '  </url>';
+        }
+        $xml[] = '</urlset>';
+
+        return response(implode("\n", $xml) . "\n", 200, [
+            'Content-Type' => 'application/xml; charset=UTF-8',
+        ]);
     }
 
     public function ntpTime(BmkgNtpService $ntpService): JsonResponse

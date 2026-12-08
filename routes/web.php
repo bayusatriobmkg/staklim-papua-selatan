@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 
 // Portal Publik
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/robots.txt', [DashboardController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [DashboardController::class, 'sitemap'])->name('seo.sitemap');
 Route::get('/api/waktu-bmkg', [DashboardController::class, 'ntpTime'])->name('ntp.time');
 Route::get('/profil', [DashboardController::class, 'profile'])->name('profile');
 Route::get('/layanan', [DashboardController::class, 'services'])->name('services');

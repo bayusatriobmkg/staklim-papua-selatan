@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
     <title>Informasi Akun Pengguna - Stasiun Klimatologi Papua Selatan</title>
     <style id="antiClickjack">body{display:none !important;}</style>
     <script>
