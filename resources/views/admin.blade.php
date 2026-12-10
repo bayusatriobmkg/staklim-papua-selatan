@@ -6,8 +6,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
     <title>Panel Pengelola Data | Stasiun Klimatologi Papua Selatan - BMKG</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
-    <link rel="icon" type="image/png" sizes="48x48" href="{{ asset('images/favicon-48x48.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="48x48" href="{{ asset('images/favicon-48x48.png') }}?v=2">
 
     <!-- Anti-Clickjacking Frame-Busting Protection (RFC 7034 & CSP) -->
     <style id="antiClickjack">body{display:none !important;}</style>
