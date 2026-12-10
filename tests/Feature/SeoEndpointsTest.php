@@ -57,4 +57,29 @@ class SeoEndpointsTest extends TestCase
         $adminPage->assertOk();
         $adminPage->assertSee('<meta name="robots" content="noindex, nofollow">', false);
     }
+
+    public function test_square_favicons_and_organization_logo_metadata_are_present(): void
+    {
+        $icoPath = public_path('favicon.ico');
+        $this->assertFileExists($icoPath);
+        $this->assertGreaterThan(100, filesize($icoPath));
+
+        foreach (['favicon-48x48.png', 'favicon-96x96.png', 'favicon-192x192.png', 'apple-touch-icon.png', 'logo-bmkg-square.png'] as $icon) {
+            $path = public_path('images/' . $icon);
+            $this->assertFileExists($path);
+            $dims = getimagesize($path);
+            $this->assertNotFalse($dims);
+            $this->assertSame($dims[0], $dims[1], "{$icon} must have a 1:1 square aspect ratio");
+            $this->assertGreaterThanOrEqual(48, $dims[0]);
+        }
+
+        $home = $this->get('/');
+        $home->assertOk();
+        $home->assertSee('favicon-48x48.png', false);
+        $home->assertSee('favicon-192x192.png', false);
+        $home->assertSee('apple-touch-icon.png', false);
+        $home->assertSee('og:image', false);
+        $home->assertSee('logo-bmkg-square.png', false);
+        $home->assertSee('"@type":"WebSite"', false);
+    }
 }

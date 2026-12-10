@@ -26,6 +26,11 @@
         };
     @endphp
     <title>{{ $seoFullTitle }}</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="48x48" href="{{ asset('images/favicon-48x48.png') }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('images/favicon-96x96.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/favicon-192x192.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}">
     <meta name="description" content="{{ $seoDescription }}">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <link rel="canonical" href="{{ $seoCanonical }}">
@@ -34,22 +39,35 @@
     @endif
     <meta property="og:locale" content="id_ID">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="BMKG Stasiun Klimatologi Papua Selatan">
+    <meta property="og:site_name" content="Staklim Papua Selatan - BMKG">
     <meta property="og:title" content="{{ $seoFullTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
     <meta property="og:url" content="{{ $seoCanonical }}">
+    <meta property="og:image" content="{{ asset('images/logo-bmkg-square.png') }}">
     <script type="application/ld+json">
     {!! json_encode([
         '@context' => 'https://schema.org',
-        '@type' => 'GovernmentOrganization',
-        'name' => 'BMKG Stasiun Klimatologi Kelas IV Papua Selatan',
-        'url' => route('dashboard'),
-        'email' => 'staklim.merauke@bmkg.go.id',
-        'address' => [
-            '@type' => 'PostalAddress',
-            'addressLocality' => 'Merauke',
-            'addressRegion' => 'Papua Selatan',
-            'addressCountry' => 'ID',
+        '@graph' => [
+            [
+                '@type' => 'WebSite',
+                'name' => 'Staklim Papua Selatan - BMKG',
+                'alternateName' => ['BMKG Stasiun Klimatologi Papua Selatan', 'Staklim Merauke'],
+                'url' => route('dashboard'),
+            ],
+            [
+                '@type' => 'GovernmentOrganization',
+                'name' => 'BMKG Stasiun Klimatologi Kelas IV Papua Selatan',
+                'url' => route('dashboard'),
+                'logo' => asset('images/logo-bmkg-square.png'),
+                'image' => asset('images/logo-bmkg-square.png'),
+                'email' => 'staklim.merauke@bmkg.go.id',
+                'address' => [
+                    '@type' => 'PostalAddress',
+                    'addressLocality' => 'Merauke',
+                    'addressRegion' => 'Papua Selatan',
+                    'addressCountry' => 'ID',
+                ],
+            ],
         ],
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
     </script>
