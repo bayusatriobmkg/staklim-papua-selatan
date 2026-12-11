@@ -5277,7 +5277,6 @@
                     dashArray: '3, 3'
                 }
             }).addTo(hthMap);
-            addDistrictNameOverlays(hthMap, 'hthDistrictLabelPane', '410');
         }
 
         if (!hthMap.getPane('hthMarkerPane')) {
