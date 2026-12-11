@@ -125,4 +125,69 @@ class HthBulkImportTest extends TestCase
             ])
             ->assertForbidden();
     }
+
+    public function test_bulk_import_auto_corrects_swapped_bujur_lintang_in_new_template(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+
+        $templateWithSwappedRows = implode("\n", [
+            "NO\tPROPINSI\tKABUPATEN\tKECAMATAN\tSTASIUN\tBUJUR\tLINTANG\tHTH\tKRITERIA\tKETERANGAN",
+            "1\tPAPUA\tMERAUKE\tKIMAAM\tKIMAAM\t138.8645556\t-7.986305556\t9\t2\t(6-10 hari) Pendek",
+            "2\tPAPUA\tMERAUKE\tNAUKENJERAI\tONGGAYA\t140.5627778\t-8.698722222\t7\t2\t(6-10 hari) Pendek",
+            "3\tPAPUA\tMERAUKE\tMERAUKE\tAMUN KAY\t140.4689722\t-8.409972222\t7\t2\t(6-10 hari) Pendek",
+            "4\tPAPUA\tASMAT\tAGAST\tAGATS\t138.429\t-6.006166667\t3\t1\t(1-5 hari) Sangat Pendek",
+            "5\tPAPUA\tASMAT\tATSJ\tATSJ\t-5.8225\t138.6422222\t2\t1\t(1-5 hari) Sangat Pendek",
+            "6\tPAPUA\tMAPPI\tASSUE\tASSUE_MAPPI\t139.14\t-6.125\t3\t1\t(1-5 hari) Sangat Pendek",
+            "7\tPAPUA\tMERAUKE\tULILIN\tULILIN\t140.6626667\t-7.325277778\t3\t1\t(1-5 hari) Sangat Pendek",
+            "8\tPAPUA\tTIMIKA\tIWAKA_2\tIWAKA_2\t136.6891111\t-4.362888889\t3\t1\t(1-5 hari) Sangat Pendek",
+            "9\tPAPUA\tBOVEN DIGOEL\tMANDOBO\tMANDOBO\t140.3052778\t-6.086666667\t2\t1\t(1-5 hari) Sangat Pendek",
+            "10\tPAPUA\tBOVEN DIGOEL\tMANDOBO\tMETEOROLOGI TANAH MERAH\t140.3\t-6.099972222\t2\t1\t(1-5 hari) Sangat Pendek",
+            "11\tPAPUA\tBOVEN DIGOEL\tJAIR\tASIKIE\t140.4231944\t-6.642\t2\t1\t(1-5 hari) Sangat Pendek",
+            "12\tPAPUA\tBOVEN DIGOEL\tARIMOP\tARIMOP\t140.5586111\t-5.743305556\t2\t1\t(1-5 hari) Sangat Pendek",
+            "13\tPAPUA\tMERAUKE\tJAGEBOB\tMIMIBARU\t140.8014722\t-8.187194444\t2\t1\t(1-5 hari) Sangat Pendek",
+            "14\tPAPUA\tBOVEN DIGOEL\t\tMINDIPTANA_BARU\t140.7021389\t-5.875277778\t1\t1\t(1-5 hari) Sangat Pendek",
+            "15\tPAPUA\tMERAUKE\tKURIK\tSALOR INDAH\t140.3601944\t-8.2455\t1\t1\t(1-5 hari) Sangat Pendek",
+            "16\tPAPUA\tMERAUKE\tMALIND\tKUMBE\t140.2565833\t-8.3485\t1\t1\t(1-5 hari) Sangat Pendek",
+            "17\tPAPUA\tMERAUKE\tSEMANGGA\tSEMANGGA\t140.4686667\t-8.409777778\t1\t1\t(1-5 hari) Sangat Pendek",
+            "18\tPAPUA\tMERAUKE\tMERAUKE\tMETEOROLOGI MERAUKE\t140.3699722\t-8.47\t1\t1\t(1-5 hari) Sangat Pendek",
+            "19\tPAPUA\tMERAUKE\tTUBANG\tTUBANG\t139.1090556\t-8.125388889\t1\t1\t(1-5 hari) Sangat Pendek",
+            "20\tPAPUA\tMERAUKE\tULILIN\tBUPUL\t140.7876667\t-7.485472222\t1\t1\t(1-5 hari) Sangat Pendek",
+            "21\tPAPUA\tMERAUKE\tANIMHA\tWAYAUW\t-7.974111111\t140.4541389\tH\t7\tHujan",
+            "22\tPAPUA\tMERAUKE\tJAGEBOB\tJAGEBOB\t-8.055083333\t140.7586667\tH\t7\tHujan",
+            "23\tPAPUA\tMERAUKE\tJAGEBOB\tJAGEBOB 11\t-7.828\t140.74\tH\t7\tHujan",
+            "24\tPAPUA\tMERAUKE\tKURIK\tWAPEKO\t-8.258555556\t140.3751667\tH\t7\tHujan",
+            "25\tPAPUA\tMERAUKE\tKURIK\tWONOREJO\t-8.243\t140.2678611\tH\t7\tHujan",
+            "26\tPAPUA\tMERAUKE\tMALIND\tSUKAMAJU\t-8.244166667\t140.1943889\tH\t7\tHujan",
+            "27\tPAPUA\tMERAUKE\tMUTING\tALFASERA 2\t-7.405944444\t140.5920556\tH\t7\tHujan",
+            "28\tPAPUA\tMERAUKE\tOKABA\tOKABA\t-8.088527778\t139.7158333\tH\t7\tHujan",
+            "29\tPAPUA\tMERAUKE\tSOTA\tSOTA\t-8.428666667\t140.9980278\tH\t7\tHujan",
+            "30\tPAPUA\tMERAUKE\tTANAH MIRING\tKLIMATOLOGI TANAH MIRING-MERAUKE\t-8.368888889\t140.5016667\tH\t7\tHujan",
+            "31\tPAPUA\tTIMIKA\tIWAKA\tIWAKA\t-4.450222222\t136.6315556\tH\t7\tHujan",
+            "32\tPAPUA\tTIMIKA\tMIMIKA BARU\tMETEOROLOGI TIMIKA\t-4.75\t136.55\tH\t7\tHujan",
+        ]);
+
+        $response = $this->actingAs($admin)->post('/adm-staklim-papsel/pos-hth/impor-cepat', [
+            'raw_data' => $templateWithSwappedRows,
+            'updated_date' => '2026-12-11',
+            'replace_all' => '1',
+        ]);
+
+        $response->assertRedirect('/adm-staklim-papsel?tab=pos-hth');
+        $response->assertSessionHasNoErrors();
+        $this->assertSame(32, HthObservation::count());
+
+        $atsj = HthObservation::where('station_name', 'Atsj')->first();
+        $this->assertNotNull($atsj);
+        $this->assertEqualsWithDelta(-5.8225, $atsj->latitude, 0.0001);
+        $this->assertEqualsWithDelta(138.642222, $atsj->longitude, 0.0001);
+        $this->assertSame(2, $atsj->days);
+
+        $wayauw = HthObservation::where('station_name', 'Wayauw')->first();
+        $this->assertNotNull($wayauw);
+        $this->assertEqualsWithDelta(-7.974111, $wayauw->latitude, 0.0001);
+        $this->assertEqualsWithDelta(140.454139, $wayauw->longitude, 0.0001);
+        $this->assertSame(0, $wayauw->days);
+        $this->assertSame('Hujan', $wayauw->classification);
+    }
 }

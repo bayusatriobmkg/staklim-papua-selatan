@@ -514,8 +514,18 @@ class DashboardController extends Controller
                 continue;
             }
 
-            $latitude = round((float) $latStr, 6);
-            $longitude = round((float) $lngStr, 6);
+            $valA = round((float) $latStr, 6);
+            $valB = round((float) $lngStr, 6);
+
+            // Deteksi otomatis apabila nilai Lintang (-12..-3) dan Bujur (135..143) tertukar di baris Excel
+            if ($valA >= 135 && $valA <= 143 && $valB >= -12 && $valB <= -3) {
+                $latitude = $valB;
+                $longitude = $valA;
+            } else {
+                $latitude = $valA;
+                $longitude = $valB;
+            }
+
             if ($latitude < -12 || $latitude > -3 || $longitude < 135 || $longitude > 143) {
                 $errors[] = "Baris {$lineNo}: koordinat ({$latitude}, {$longitude}) di luar cakupan Papua Selatan.";
                 continue;

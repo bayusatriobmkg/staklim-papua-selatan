@@ -946,7 +946,7 @@
         <div class="card-header-bar">
             <div>
                 <h3>⚡ Edit Cepat dari Excel (Copy-Paste Massal)</h3>
-                <p class="sub">Blok seluruh baris tabel di Excel (kolom <code>NO, PROPINSI, KABUPATEN, KECAMATAN, STASIUN, BUJUR, LINTANG, HTH, KRITERIA, KETERANGAN</code> — dengan atau tanpa judul kolom), salin, lalu tempel di bawah ini untuk langsung memperbarui semua pos sekaligus.</p>
+                <p class="sub">Salin langsung tabel Excel format standar BMKG (<code>NO, PROPINSI, KABUPATEN, KECAMATAN, STASIUN, BUJUR, LINTANG, HTH, KRITERIA, KETERANGAN</code> — dengan atau tanpa header), lalu tempel di bawah ini. Nilai <code>HTH = H</code> otomatis dibaca <code>0 hari (Hujan)</code> dan koordinat Lintang/Bujur yang tertukar akan otomatis disesuaikan.</p>
             </div>
         </div>
 
@@ -954,7 +954,7 @@
             @csrf
             <div class="field" style="margin-bottom:12px;">
                 <label for="hth_raw_data">Tempel Data Tabel Excel (Tab-Separated)</label>
-                <textarea id="hth_raw_data" name="raw_data" rows="6" placeholder="Tempel (Ctrl+V) langsung dari Excel di sini...&#10;Contoh:&#10;1&#9;PAPUA&#9;MERAUKE&#9;MALIND&#9;SUKAMAJU&#9;140.1943889&#9;-8.244166667&#9;6&#9;2&#9;(6-10 hari) Pendek&#10;27&#9;PAPUA&#9;ASMAT&#9;AGAST&#9;AGATS&#9;138.429&#9;-6.006166667&#9;H&#9;7&#9;Hujan" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:12px; line-height:1.5; white-space:pre; overflow-x:auto;" required>{{ old('raw_data') }}</textarea>
+                <textarea id="hth_raw_data" name="raw_data" rows="6" placeholder="Tempel (Ctrl+V) langsung dari Excel di sini...&#10;Contoh format kolom:&#10;NO&#9;PROPINSI&#9;KABUPATEN&#9;KECAMATAN&#9;STASIUN&#9;BUJUR&#9;LINTANG&#9;HTH&#9;KRITERIA&#9;KETERANGAN&#10;1&#9;PAPUA&#9;MERAUKE&#9;KIMAAM&#9;KIMAAM&#9;138.8645556&#9;-7.986305556&#9;9&#9;2&#9;(6-10 hari) Pendek&#10;21&#9;PAPUA&#9;MERAUKE&#9;ANIMHA&#9;WAYAUW&#9;-7.974111111&#9;140.4541389&#9;H&#9;7&#9;Hujan" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:12px; line-height:1.5; white-space:pre; overflow-x:auto;" required>{{ old('raw_data') }}</textarea>
             </div>
 
             <div id="hthBulkPreviewBox" style="display:none; margin-bottom:14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:var(--r-md); padding:12px;">
@@ -2060,8 +2060,14 @@
 
                 const distKey = rawDistrict.toUpperCase().replace(/^(KAB\.?|KABUPATEN)\s+/, '').trim();
                 const district = districtMap[distKey];
-                const lat = parseFloat(rawLat.replace(',', '.'));
-                const lng = parseFloat(rawLng.replace(',', '.'));
+                const rawLatVal = parseFloat(rawLat.replace(',', '.'));
+                const rawLngVal = parseFloat(rawLng.replace(',', '.'));
+                let lat = rawLatVal;
+                let lng = rawLngVal;
+                if (!Number.isNaN(rawLatVal) && !Number.isNaN(rawLngVal) && rawLatVal >= 135 && rawLatVal <= 143 && rawLngVal >= -12 && rawLngVal <= -3) {
+                    lat = rawLngVal;
+                    lng = rawLatVal;
+                }
                 const hthUpper = rawHth.toUpperCase().trim();
                 const isRain = ['H', 'HUJAN', '-', 'NIHIL'].includes(hthUpper);
                 const days = isRain ? 0 : (/^\d+$/.test(hthUpper) ? parseInt(hthUpper, 10) : NaN);
