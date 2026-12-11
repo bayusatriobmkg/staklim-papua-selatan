@@ -24,6 +24,10 @@ class HthObservation extends Model
         'updated_date' => 'date',
     ];
 
+    protected $appends = [
+        'color',
+    ];
+
     public const CLASSIFICATIONS = [
         'Hujan' => [
             'label' => 'Hujan',

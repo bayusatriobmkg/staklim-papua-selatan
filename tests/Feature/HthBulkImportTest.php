@@ -190,4 +190,34 @@ class HthBulkImportTest extends TestCase
         $this->assertSame(0, $wayauw->days);
         $this->assertSame('Hujan', $wayauw->classification);
     }
+
+    public function test_hth_observations_include_category_colors_in_dashboard_json(): void
+    {
+        HthObservation::create([
+            'station_name' => 'Kimaam',
+            'district' => 'Merauke',
+            'subdistrict' => 'Kimaam',
+            'latitude' => -7.986306,
+            'longitude' => 138.864556,
+            'days' => 9,
+            'classification' => HthObservation::computeClassification(9),
+            'updated_date' => '2026-12-11',
+        ]);
+
+        HthObservation::create([
+            'station_name' => 'Wayauw',
+            'district' => 'Merauke',
+            'subdistrict' => 'Animha',
+            'latitude' => -7.974111,
+            'longitude' => 140.454139,
+            'days' => 0,
+            'classification' => HthObservation::computeClassification(0),
+            'updated_date' => '2026-12-11',
+        ]);
+
+        $response = $this->get('/');
+        $response->assertOk();
+        $response->assertSee('"color":"#facc15"', false);
+        $response->assertSee('"color":"#0e4429"', false);
+    }
 }

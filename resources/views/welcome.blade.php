@@ -5224,20 +5224,32 @@
             }).addTo(hthMap);
         }
 
+        const getHthColor = (st) => {
+            if (st.color) return st.color;
+            const d = Number(st.days);
+            if (d === 0) return '#0e4429';
+            if (d <= 5) return '#22c55e';
+            if (d <= 10) return '#facc15';
+            if (d <= 20) return '#f97316';
+            if (d <= 30) return '#b45309';
+            if (d <= 60) return '#df65b0';
+            return '#991b1b';
+        };
+
         // Add observation station markers
         hthStations.forEach(st => {
             const lat = Number(st.latitude);
             const lng = Number(st.longitude);
             if (isNaN(lat) || isNaN(lng)) return;
 
-            const color = st.color || '#22c55e';
+            const color = getHthColor(st);
             const marker = L.circleMarker([lat, lng], {
                 radius: 7.5,
                 fillColor: color,
-                color: '#ffffff',
+                color: color === '#facc15' ? '#854d0e' : '#ffffff',
                 weight: 2,
                 opacity: 1,
-                fillOpacity: 0.92
+                fillOpacity: 0.94
             }).addTo(hthMap);
 
             marker.bindPopup(`
