@@ -867,6 +867,28 @@
             height: 490px;
             background: #eef2f6;
         }
+        .map-district-overlay-icon {
+            background: transparent;
+            border: 0;
+            pointer-events: none;
+        }
+        .map-district-overlay-label {
+            display: inline-block;
+            transform: translate(-50%, -50%);
+            white-space: nowrap;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.88);
+            border: 1px solid rgba(15, 23, 42, 0.16);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+            color: #0f172a;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            pointer-events: none;
+            user-select: none;
+        }
         .monitor-legend-box {
             position: absolute;
             top: 14px;
@@ -4975,6 +4997,38 @@
         'tidak_ada': 'Tidak Ada Peringatan'
     };
 
+    const districtOverlayAnchors = {
+        'Asmat': [-5.53, 138.77],
+        'Boven Digoel': [-6.12, 140.38],
+        'Mappi': [-6.45, 139.33],
+        'Merauke': [-7.95, 140.32],
+    };
+
+    const addDistrictNameOverlays = (mapInstance, paneName = 'districtLabelPane', zIndex = '415') => {
+        if (!mapInstance || typeof L === 'undefined') return;
+        if (!mapInstance.getPane(paneName)) {
+            mapInstance.createPane(paneName);
+            mapInstance.getPane(paneName).style.zIndex = zIndex;
+            mapInstance.getPane(paneName).style.pointerEvents = 'none';
+        }
+        Object.entries(districtOverlayAnchors).forEach(([name, coords]) => {
+            const label = document.createElement('span');
+            label.className = 'map-district-overlay-label';
+            label.textContent = `Kab. ${name}`;
+            L.marker(coords, {
+                pane: paneName,
+                interactive: false,
+                keyboard: false,
+                icon: L.divIcon({
+                    className: 'map-district-overlay-icon',
+                    html: label.outerHTML,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0],
+                }),
+            }).addTo(mapInstance);
+        });
+    };
+
     // Tab Switching & Auto-slide (Peringatan Dini <-> Distribusi HTH)
     const topTabButtons = document.querySelectorAll('.monitor-top-tab-btn');
     const monitorPanes = {
@@ -5183,6 +5237,7 @@
 
             peringatanMap.setView([-7.0, 139.5], 7);
             updatePeringatanMapStyles();
+            addDistrictNameOverlays(peringatanMap, 'peringatanDistrictLabelPane', '420');
         }
 
         setTimeout(() => {
@@ -5222,6 +5277,12 @@
                     dashArray: '3, 3'
                 }
             }).addTo(hthMap);
+            addDistrictNameOverlays(hthMap, 'hthDistrictLabelPane', '410');
+        }
+
+        if (!hthMap.getPane('hthMarkerPane')) {
+            hthMap.createPane('hthMarkerPane');
+            hthMap.getPane('hthMarkerPane').style.zIndex = '450';
         }
 
         const getHthColor = (st) => {
@@ -5244,6 +5305,7 @@
 
             const color = getHthColor(st);
             const marker = L.circleMarker([lat, lng], {
+                pane: 'hthMarkerPane',
                 radius: 7.5,
                 fillColor: color,
                 color: color === '#facc15' ? '#854d0e' : '#ffffff',
